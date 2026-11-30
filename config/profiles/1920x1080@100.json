@@ -1,0 +1,25 @@
+{
+  "name": "1920x1080@100",
+  "width": 1920,
+  "height": 1080,
+  "ui_scale": 1.0,
+  "anchors": [
+    {
+      "name": "event_choice_title",
+      "roi": { "x": 0.38, "y": 0.14, "w": 0.24, "h": 0.05 },
+      "template": ""
+    },
+    {
+      "name": "option_card",
+      "roi": { "x": 0.10, "y": 0.42, "w": 0.80, "h": 0.45 },
+      "template": ""
+    }
+  ],
+  "rois": {
+    "option_title": { "x": 0.12, "y": 0.45, "w": 0.76, "h": 0.06 },
+    "option_desc": { "x": 0.12, "y": 0.52, "w": 0.76, "h": 0.08 },
+    "option_numbers": { "x": 0.12, "y": 0.60, "w": 0.76, "h": 0.06 }
+  },
+  "safe_top": [0.06, 0.16],
+  "safe_bottom": [0.84, 0.94]
+}

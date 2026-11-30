@@ -1,0 +1,34 @@
+# 货币战争 AI 弹幕陪玩 · 默认规则
+# 仅覆盖事件选择界面，避免跨屏推断。规则层离线可用，不读文件、不发网络请求。
+# option.appeared 的 payload 为 {index, title, description, numbers, confidence}，
+# 字段直接以 title / numbers.xxx 引用。
+version: 1
+rules:
+  - id: damage_amp_high
+    description: 伤害增幅过高，警告不要选
+    event: option.appeared
+    when:
+      all:
+        - {field: title, op: contains, value: "伤害增幅"}
+        - {field: numbers.percent, op: gte, value: 90}
+    emit:
+      template: "伤害增幅 {numbers.percent}%？别选，这波要翻车"
+      priority: P0
+      ttl_ms: 5000
+    cooldown_ms: 15000
+    max_per_run: 2
+    require_confidence: 0.85
+
+  - id: pro_buyer_bonus
+    description: 高收益关键词，鼓励选择
+    event: option.appeared
+    when:
+      all:
+        - {field: title, op: contains, value: "采购专员"}
+    emit:
+      template: "采购专员到位，资金起飞，这波能冲"
+      priority: P1
+      ttl_ms: 5000
+    cooldown_ms: 20000
+    max_per_run: 2
+    require_confidence: 0.8
