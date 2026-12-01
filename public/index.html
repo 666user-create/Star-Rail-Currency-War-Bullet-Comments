@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>货币战争 AI 弹幕陪玩 (cw-danmaku)</title>
+  <meta name="description" content="《崩坏：星穹铁道》「货币战争」旁观式弹幕陪玩工具：支持B站视频弹幕离线采集清洗、三大团播分包权重控制、货币战争规则触发与透明弹幕覆盖层。" />
+  <meta property="og:title" content="货币战争 AI 弹幕陪玩 (cw-danmaku)" />
+  <meta property="og:description" content="《崩坏：星穹铁道》「货币战争」旁观式弹幕陪玩工具：B站弹幕采编、团播梗分包权重与透明覆盖层。" />
+  <style>
+    :root {
+      --bg: #0e1017;
+      --panel: #161a24;
+      --panel-2: #1d2230;
+      --border: #2a3142;
+      --text: #e8ecf4;
+      --muted: #94a0b8;
+      --accent: #eab308;
+      --p0: #f87171;
+      --p1: #38bdf8;
+      --p2: #a5b4fc;
+      --ok: #34d399;
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #12151f;
+    }
+    header h1 { margin: 0; font-size: 18px; color: var(--accent); }
+    .sub { font-size: 12px; color: var(--muted); }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 24px 0;
+      border-bottom: 1px solid var(--border);
+      background: #12151f;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      color: var(--muted);
+      padding: 9px 16px;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .tab-btn.active {
+      background: var(--bg);
+      border-color: var(--border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    main { max-width: 1320px; margin: 0 auto; padding: 20px 24px 48px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 18px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(circle at 50% 45%, #1d2538 0%, #090b10 100%);
+      border: 1px solid #333b50;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .band {
+      position: absolute;
+      left: 0;
+      right: 0;
+      overflow: hidden;
+      border-top: 1px dashed rgba(56, 189, 248, 0.28);
+      border-bottom: 1px dashed rgba(56, 189, 248, 0.28);
+      background: rgba(56, 189, 248, 0.04);
+    }
+    .band-top { top: 6%; height: 14%; }
+    .band-bottom { top: 82%; height: 12%; }
+    .band-label {
+      font-size: 11px;
+      color: rgba(148, 160, 184, 0.65);
+      padding: 2px 8px;
+    }
+    .p0-banner {
+      position: absolute;
+      top: 22%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 10, 14, 0.92);
+      border: 1.5px solid var(--p0);
+      color: #ffe4e6;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      white-space: nowrap;
+      z-index: 4;
+    }
+    .scroll-dm {
+      position: absolute;
+      left: 100%;
+      white-space: nowrap;
+      font-size: 15px;
+      font-weight: 600;
+      text-shadow: 0 1px 3px #000;
+      animation: flyLeft 6.5s linear forwards;
+    }
+    .dm-P1 { color: var(--p1); }
+    .dm-P2 { color: var(--p2); font-size: 13px; }
+    @keyframes flyLeft {
+      from { transform: translateX(0); }
+      to { transform: translateX(-180%); }
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    button {
+      background: #232939;
+      color: var(--text);
+      border: 1px solid #353f56;
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: #2d3549; }
+    button.primary { background: #ca8a04; border-color: #eab308; color: #111; font-weight: 600; }
+    button.primary:hover { background: #eab308; }
+    button.danger { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+    input, select, textarea {
+      background: #0d1017;
+      color: var(--text);
+      border: 1px solid #30374a;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    textarea { width: 100%; min-height: 150px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+    .group-row {
+      display: grid;
+      grid-template-columns: 130px 1fr 180px;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #262e42;
+      color: #cbd5e1;
+      border: 1px solid #38435e;
+    }
+    .badge-accent { background: rgba(234,179,8,0.16); color: #fde047; border-color: rgba(234,179,8,0.4); }
+    .list-box {
+      max-height: 400px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #0f121a;
+    }
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid #1e2433;
+      font-size: 13px;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 12px; }
+    pre {
+      margin: 0;
+      background: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 12px;
+      overflow: auto;
+      max-height: 180px;
+      font-family: ui-monospace, Menlo, monospace;
+      color: #cbd5e1;
+    }
+    .summary-box {
+      background: linear-gradient(135deg, rgba(234,179,8,0.12), rgba(56,189,248,0.08));
+      border: 1px solid rgba(234,179,8,0.35);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .paste-zone {
+      border: 1.5px dashed #3b4661;
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .paste-zone img { max-width: 100%; max-height: 140px; border-radius: 6px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>货币战争 AI 弹幕陪玩 · 极简 B 站语料版</h1>
+      <div class="sub">只读旁观 · 零云端大模型 · B站弹幕离线采编 · 三大团播梗权重控制 · OBS 透明覆盖层</div>
+    </div>
+    <div class="row" style="margin:0;">
+      <span class="muted">语料库：<strong id="hdr-corpus">0</strong> 条</span>
+      <a href="/overlay.html" target="_blank" style="text-decoration:none;">
+        <button class="primary">打开透明 OBS 弹幕页 (/overlay.html)</button>
+      </a>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('play', this)">1. 弹幕陪玩 & 团播偏好</button>
+    <button class="tab-btn" onclick="switchTab('bili', this)">2. B站弹幕采编台 (BV / XML)</button>
+    <button class="tab-btn" onclick="switchTab('corpus', this)">3. 弹幕库与规则管理</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: 弹幕陪玩控制台 -->
+    <section id="tab-play" class="tab-pane active">
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <h2>
+              <span>16:9 弹幕安全区预览</span>
+              <button onclick="clearOverlay()">清屏</button>
+            </h2>
+            <div class="viewport" id="viewport">
+              <div class="band band-top" id="band-top"><div class="band-label">顶部安全区 (P1 策略/经济弹幕)</div></div>
+              <div id="p0-wrap"></div>
+              <div class="band band-bottom" id="band-bottom"><div class="band-label">底部安全区 (P2 接龙/氛围弹幕)</div></div>
+            </div>
+
+            <div class="row">
+              <button class="danger" onclick="fireScenario({scene:'combat', hp:18})">[1] 危机：血量 18 (P0)</button>
+              <button class="danger" onclick="fireScenario({scene:'hazard', text:'4星遭遇战'})">[2] 4星遭遇战 (P0)</button>
+              <button onclick="fireScenario({scene:'economy', gold:56})">[3] 56金吃满利息</button>
+              <button onclick="fireScenario({scene:'economy', gold:3})">[4] 3金梭哈 D空</button>
+              <button onclick="fireScenario({scene:'equip', duplicate_equip:true})">[5] 简易装二合一</button>
+              <button onclick="fireScenario({scene:'ambient'})">[6] 氛围闲聊接龙</button>
+            </div>
+
+            <div class="row">
+              <input id="quick-kw-input" placeholder="输入游戏里看到的词条（如：那刻夏、星神阿哈、千星商会、彩虹时代），回车立刻出弹幕..." style="flex:1;min-width:240px;" onkeydown="if(event.key==='Enter') fireQuickKeyword()" />
+              <select id="quick-kw-scene">
+                <option value="strategy">按策略/羁绊匹配</option>
+                <option value="economy">按经济/商店匹配</option>
+                <option value="equip">按装备/站位匹配</option>
+                <option value="combat">按战斗/Boss匹配</option>
+                <option value="ambient">纯氛围抽选</option>
+              </select>
+              <button class="primary" onclick="fireQuickKeyword()">瞬发弹幕</button>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+              <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+                <div class="row" style="margin:0;">
+                  <button class="primary" id="subtab-btn-strategies" onclick="switchCatalogTab('strategies')">S2 投资策略 (12)</button>
+                  <button id="subtab-btn-bonds" onclick="switchCatalogTab('bonds')">S2 羁绊流派 (8)</button>
+                  <button id="subtab-btn-environments" onclick="switchCatalogTab('environments')">投资环境 & 核心机制 (6)</button>
+                </div>
+                <span class="muted">键盘 1~6 可快捷触发上方场景</span>
+              </div>
+              <div id="catalog-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px;"></div>
+            </div>
+
+            <div class="paste-zone" id="paste-zone" tabindex="0">
+              在这里按 <strong>Ctrl+V 粘贴游戏截图</strong>做辅助对照，或直接用上方词条栏 / 快捷键触发弹幕
+              <div id="paste-preview"></div>
+            </div>
+
+            <pre id="trigger-log">点击上方策略、羁绊或输入关键词测试弹幕触发与接龙波...</pre>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2>
+              <span>团播梗偏好权重（防串台开关）</span>
+              <span class="muted">0% = 完全屏蔽</span>
+            </h2>
+            <div id="group-weights"></div>
+            <div class="row" style="margin-top: 10px;">
+              <button onclick="applyPreset('common_only')">仅通用梗</button>
+              <button onclick="applyPreset('nianxi')">主推 念熙</button>
+              <button onclick="applyPreset('dixia')">主推 地下星铁组织</button>
+              <button onclick="applyPreset('heiri')">主推 黑日狮鹫</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2><span>弹幕风格、密度与自动伴随陪玩</span></h2>
+            <div class="row">
+              <label class="muted">性格：</label>
+              <select id="persona-select" onchange="saveLiteConfig()">
+                <option value="all">混合模式（随机风格）</option>
+                <option value="roast">毒舌老哥</option>
+                <option value="helpful">温柔护航</option>
+                <option value="data">纯数据党</option>
+                <option value="hype">高燃打气</option>
+              </select>
+              <label class="muted">密度：</label>
+              <select id="density-select" onchange="saveLiteConfig()">
+                <option value="light">轻度 (1~2条)</option>
+                <option value="normal" selected>标准 (2~3条)</option>
+                <option value="storm">弹幕雨 (4~5条)</option>
+              </select>
+            </div>
+            <div class="row">
+              <label class="muted">自动氛围陪玩：</label>
+              <select id="auto-ambient-select" onchange="saveLiteConfig()">
+                <option value="0">关闭（手动触发）</option>
+                <option value="8">每 8 秒自动飘 1 条</option>
+                <option value="15">每 15 秒自动飘 1 条</option>
+                <option value="25">每 25 秒自动飘 1 条</option>
+              </select>
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;">
+                <input type="checkbox" id="chain-toggle" checked onchange="saveLiteConfig()" />
+                开启弹幕接龙
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>
+              <span>本局趣味战报</span>
+              <button onclick="resetSummary()">新开一局</button>
+            </h2>
+            <div class="summary-box" id="summary-box">
+              <div style="font-size:16px;font-weight:700;color:var(--accent);" id="sum-title">入画奇航旁观者</div>
+              <div class="muted" id="sum-comment" style="margin:4px 0 8px;">稳健推进位面，弹幕陪玩正常运行中</div>
+              <div class="muted" id="sum-stats">触发次数: 0 · 发出弹幕: 0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: B站弹幕采编台 -->
+    <section id="tab-bili" class="tab-pane">
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <h2><span>按关键词搜 B 站视频（三大团播一键搜片）</span></h2>
+            <div class="row">
+              <input id="bili-search-kw" placeholder="搜索关键词，如：货币战争 念熙" style="flex:1;min-width:200px;" onkeydown="if(event.key==='Enter') searchBili()" />
+              <button class="primary" onclick="searchBili()">搜索</button>
+            </div>
+            <div class="row">
+              <button onclick="quickSearchBili('货币战争 念熙', 'nianxi')">搜「念熙 货币战争」</button>
+              <button onclick="quickSearchBili('货币战争 地下星铁组织', 'dixia')">搜「地下星铁组织 货币战争」</button>
+              <button onclick="quickSearchBili('货币战争 黑日狮鹫', 'heiri')">搜「黑日狮鹫 货币战争」</button>
+            </div>
+            <div class="muted" id="bili-search-status" style="margin-bottom:6px;">点击上方按钮可一键搜索对应团播视频，点选结果自动抓取弹幕。</div>
+            <div class="list-box" id="bili-search-results" style="max-height:220px;display:none;"></div>
+          </div>
+
+          <div class="card">
+            <h2><span>方式 A：输入 B 站视频 BV 号直接爬取弹幕</span></h2>
+            <div class="row">
+              <input id="bili-bv" placeholder="输入 BV 号或视频链接，如 BV1CN1Rz4EYX" style="flex:1;min-width:200px;" />
+              <select id="bili-group">
+                <option value="common">归入：通用游戏包</option>
+                <option value="nianxi">归入：念熙</option>
+                <option value="dixia">归入：地下星铁组织</option>
+                <option value="heiri">归入：黑日狮鹫</option>
+              </select>
+              <input id="bili-part" type="number" min="1" value="1" style="width:68px;" title="分P序号" />
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;" title="长录播多P一次性抓完（最多12P）">
+                <input type="checkbox" id="bili-all-parts" onchange="document.getElementById('bili-part').disabled = this.checked" />
+                抓全部分P
+              </label>
+              <button class="primary" onclick="fetchBili()">抓取并自动清洗</button>
+            </div>
+            <div class="muted">会自动去重、过滤「主播/UP主/三连/BGM/打卡」等出戏词，并按货币战争 S2 关键词和团播特征词自动分桶。</div>
+          </div>
+
+          <div class="card">
+            <h2><span>方式 B：粘贴或上传 B 站 .xml 弹幕文件（离线兜底）</span></h2>
+            <div class="row">
+              <input type="file" id="xml-file" accept=".xml,text/xml" onchange="readXmlFile(this)" />
+              <select id="xml-group">
+                <option value="common">归入：通用游戏包</option>
+                <option value="nianxi">归入：念熙</option>
+                <option value="dixia">归入：地下星铁组织</option>
+                <option value="heiri">归入：黑日狮鹫</option>
+              </select>
+              <button class="primary" onclick="cleanXmlText()">清洗 XML 弹幕</button>
+            </div>
+            <textarea id="xml-input" placeholder="把 B 站弹幕 XML 内容粘贴到这里，或使用上方文件选择..."></textarea>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2>
+              <span>清洗结果与手动筛选</span>
+              <button class="primary" onclick="commitCandidates()">导入勾选弹幕到语料库</button>
+            </h2>
+            <div class="row">
+              <span class="muted" id="clean-meta">尚未抓取或清洗数据</span>
+              <button onclick="selectAllCandidates(true)">全选</button>
+              <button onclick="selectAllCandidates(false)">全不选</button>
+            </div>
+            <div class="list-box" id="candidate-list">
+              <div class="list-item muted">清洗后的候选弹幕会显示在这里，你可以手动剔除不想要的再入库。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 弹幕库 & 规则管理 -->
+    <section id="tab-corpus" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <h2>
+            <span>本地弹幕语料库</span>
+            <span class="muted" id="corpus-stats-text"></span>
+          </h2>
+          <div class="row">
+            <select id="filter-group" onchange="renderCorpusList()">
+              <option value="all">全部团体</option>
+              <option value="common">通用游戏包</option>
+              <option value="nianxi">念熙</option>
+              <option value="dixia">地下星铁组织</option>
+              <option value="heiri">黑日狮鹫</option>
+            </select>
+            <select id="filter-scene" onchange="renderCorpusList()">
+              <option value="all">全部场景</option>
+              <option value="strategy">投资策略/环境/羁绊</option>
+              <option value="hazard">高风险/遭遇战</option>
+              <option value="economy">经济/商店</option>
+              <option value="combat">战斗/血量</option>
+              <option value="equip">装备/站位</option>
+              <option value="ambient">通用氛围</option>
+            </select>
+            <input id="new-dm-text" placeholder="手写补充一条弹幕..." style="flex:1;" />
+            <button class="primary" onclick="addSingleDanmaku()">添加</button>
+          </div>
+          <div class="list-box" id="corpus-list"></div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2><span>团播自动识别特征词（用于 B 站采集自动归类防串台）</span></h2>
+            <div id="group-keywords-editor"></div>
+          </div>
+          <div class="card">
+            <h2><span>YAML 规则校验与热加载 (data/rules/default.yaml)</span></h2>
+            <textarea id="yaml-editor" style="min-height:200px;" spellcheck="false"></textarea>
+            <div class="row" style="margin-top:10px;">
+              <button onclick="checkRules()">校验规则</button>
+              <button class="primary" onclick="reloadRules()">热加载规则</button>
+            </div>
+            <pre id="rules-output">等待操作...</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const GROUP_NAMES = {
+      common: "通用游戏包",
+      nianxi: "念熙",
+      dixia: "地下星铁组织",
+      heiri: "黑日狮鹫",
+    };
+    const SCENE_NAMES = {
+      strategy: "策略/羁绊",
+      hazard: "遭遇战危机",
+      economy: "经济商店",
+      combat: "战斗血量",
+      equip: "装备站位",
+      ambient: "氛围接龙",
+    };
+
+    let corpusState = { groups: [], items: [], stats: { weights: {} } };
+    let catalogState = { strategies: [], bonds: [], environments: [] };
+    let activeCatalogTab = "strategies";
+    let cleanedCandidates = [];
+    let currentBvid = "";
+    let topLane = 0;
+    let botLane = 0;
+
+    async function api(url, opts) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...opts,
+      });
+      return { ok: res.ok, status: res.status, data: await res.json() };
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-pane").forEach((el) => el.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach((el) => el.classList.remove("active"));
+      document.getElementById(`tab-${id}`).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function spawnPreview(item) {
+      if (item.priority === "P0") {
+        const wrap = document.getElementById("p0-wrap");
+        wrap.innerHTML = "";
+        const el = document.createElement("div");
+        el.className = "p0-banner";
+        el.textContent = `[P0] ${item.text}`;
+        wrap.appendChild(el);
+        setTimeout(() => { if (wrap.contains(el)) el.remove(); }, 5000);
+        return;
+      }
+      const isP1 = item.priority === "P1";
+      const band = document.getElementById(isP1 ? "band-top" : "band-bottom");
+      const lane = isP1 ? (topLane++ % 2) : (botLane++ % 2);
+      const el = document.createElement("div");
+      el.className = `scroll-dm ${isP1 ? "dm-P1" : "dm-P2"}`;
+      el.style.top = `${18 + lane * 22}px`;
+      const gTag = item.group && item.group !== "common" && GROUP_NAMES[item.group]
+        ? `[${GROUP_NAMES[item.group]}] `
+        : "";
+      el.textContent = `${gTag}${item.text}`;
+      band.appendChild(el);
+      setTimeout(() => el.remove(), 6600);
+    }
+
+    const es = new EventSource("/api/overlay/stream");
+    es.addEventListener("danmaku", (e) => {
+      try { spawnPreview(JSON.parse(e.data)); } catch {}
+    });
+    es.addEventListener("clear", () => {
+      document.getElementById("p0-wrap").innerHTML = "";
+      document.querySelectorAll(".scroll-dm").forEach((n) => n.remove());
+    });
+
+    async function fireScenario(input) {
+      const r = await api("/api/lite/trigger", {
+        method: "POST",
+        body: JSON.stringify(input),
+      });
+      document.getElementById("trigger-log").textContent = JSON.stringify(r.data, null, 2);
+      renderSummary(r.data.summary);
+    }
+
+    async function fireQuickKeyword() {
+      const input = document.getElementById("quick-kw-input");
+      const text = input.value.trim();
+      if (!text) return;
+      const scene = document.getElementById("quick-kw-scene").value;
+      await fireScenario({ scene, text });
+    }
+
+    async function clearOverlay() {
+      await api("/api/overlay/clear", { method: "POST" });
+    }
+
+    function renderSummary(sum) {
+      if (!sum) return;
+      document.getElementById("sum-title").textContent = `称号：${sum.title}`;
+      document.getElementById("sum-comment").textContent = sum.comment;
+      document.getElementById("sum-stats").textContent =
+        `触发次数: ${sum.stats.triggers} · 发出弹幕: ${sum.stats.danmaku_sent} · 危机: ${sum.stats.hazard_hits + sum.stats.low_hp_hits}`;
+    }
+
+    async function resetSummary() {
+      const r = await api("/api/lite/reset", { method: "POST" });
+      renderSummary(r.data);
+    }
+
+    function renderGroupWeights() {
+      const box = document.getElementById("group-weights");
+      box.innerHTML = "";
+      const weights = corpusState.stats?.weights || {};
+      const byGroup = corpusState.stats?.by_group || {};
+      for (const g of corpusState.groups) {
+        const w = weights[g.id] ?? g.default_weight;
+        const count = byGroup[g.id] ?? 0;
+        const row = document.createElement("div");
+        row.className = "group-row";
+        row.innerHTML = `
+          <div>
+            <strong>${g.name}</strong>
+            <div class="muted">${count} 条</div>
+          </div>
+          <input type="range" min="0" max="100" step="5" value="${w}"
+            oninput="this.nextElementSibling.textContent = this.value + '%'"
+            onchange="updateWeight('${g.id}', this.value)" />
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span class="badge ${w > 0 ? 'badge-accent' : ''}">${w}%</span>
+            <button onclick="updateWeight('${g.id}', ${w > 0 ? 0 : 45})">${w > 0 ? '屏蔽' : '启用'}</button>
+          </div>
+        `;
+        box.appendChild(row);
+      }
+    }
+
+    function renderGroupKeywordsEditor() {
+      const box = document.getElementById("group-keywords-editor");
+      if (!box) return;
+      box.innerHTML = "";
+      for (const g of corpusState.groups) {
+        if (g.id === "common") continue;
+        const div = document.createElement("div");
+        div.className = "row";
+        div.innerHTML = `
+          <span style="width:110px;font-size:13px;"><strong>${g.name}</strong></span>
+          <input id="kw-edit-${g.id}" value="${escapeHtml((g.keywords || []).join("、"))}" style="flex:1;" placeholder="用逗号或顿号分隔特征词" />
+          <button onclick="saveGroupKeywords('${g.id}')">保存特征词</button>
+        `;
+        box.appendChild(div);
+      }
+    }
+
+    async function saveGroupKeywords(gid) {
+      const val = document.getElementById(`kw-edit-${gid}`).value;
+      await api(`/api/corpus/groups/${gid}`, {
+        method: "PATCH",
+        body: JSON.stringify({ keywords: val }),
+      });
+      await loadCorpus();
+    }
+
+    async function updateWeight(gid, val) {
+      await api("/api/corpus/weights", {
+        method: "POST",
+        body: JSON.stringify({ weights: { [gid]: Number(val) } }),
+      });
+      await loadCorpus();
+    }
+
+    async function applyPreset(mode) {
+      const presets = {
+        common_only: { common: 100, nianxi: 0, dixia: 0, heiri: 0 },
+        nianxi: { common: 45, nianxi: 55, dixia: 0, heiri: 0 },
+        dixia: { common: 45, nianxi: 0, dixia: 55, heiri: 0 },
+        heiri: { common: 45, nianxi: 0, dixia: 0, heiri: 55 },
+      };
+      await api("/api/corpus/weights", {
+        method: "POST",
+        body: JSON.stringify({ weights: presets[mode] }),
+      });
+      await loadCorpus();
+    }
+
+    async function saveLiteConfig() {
+      const persona = document.getElementById("persona-select").value;
+      const density = document.getElementById("density-select").value;
+      const auto_ambient_sec = Number(document.getElementById("auto-ambient-select").value);
+      const chain_enabled = document.getElementById("chain-toggle").checked;
+      await api("/api/lite/config", {
+        method: "POST",
+        body: JSON.stringify({ persona, density, auto_ambient_sec, chain_enabled }),
+      });
+    }
+
+    async function quickSearchBili(kw, group) {
+      document.getElementById("bili-search-kw").value = kw;
+      if (group) {
+        document.getElementById("bili-group").value = group;
+      }
+      await searchBili();
+    }
+
+    async function searchBili() {
+      const keyword = document.getElementById("bili-search-kw").value.trim();
+      if (!keyword) return;
+      const statusEl = document.getElementById("bili-search-status");
+      const box = document.getElementById("bili-search-results");
+      statusEl.textContent = `正在搜索「${keyword}」...`;
+      const r = await api("/api/bilibili/search", {
+        method: "POST",
+        body: JSON.stringify({ keyword, page: 1 }),
+      });
+      if (!r.ok) {
+        statusEl.textContent = `搜索失败：${r.data.error || "请检查网络"}`;
+        return;
+      }
+      const list = r.data.results || [];
+      statusEl.textContent = `找到 ${list.length} 个视频（点击右侧「抓取弹幕」直接解析）`;
+      box.style.display = "block";
+      box.innerHTML = "";
+      if (list.length === 0) {
+        box.innerHTML = '<div class="list-item muted">没有找到相关视频，可换个关键词试试</div>';
+        return;
+      }
+      for (const v of list) {
+        const row = document.createElement("div");
+        row.className = "list-item";
+        row.innerHTML = `
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(v.title)}">${escapeHtml(v.title)}</div>
+            <div class="muted">UP: ${escapeHtml(v.author)} · 时长 ${escapeHtml(v.duration)} · 弹幕 ${v.danmaku} · ${escapeHtml(v.bvid)}</div>
+          </div>
+          <button class="primary" onclick="pickSearchVideo('${escapeHtml(v.bvid)}')">抓取弹幕</button>
+        `;
+        box.appendChild(row);
+      }
+    }
+
+    async function pickSearchVideo(bvid) {
+      document.getElementById("bili-bv").value = bvid;
+      await fetchBili();
+    }
+
+    async function fetchBili() {
+      const bvid = document.getElementById("bili-bv").value.trim();
+      const group = document.getElementById("bili-group").value;
+      const allParts = document.getElementById("bili-all-parts").checked;
+      const part = allParts ? "all" : (Number(document.getElementById("bili-part").value) || 1);
+      document.getElementById("clean-meta").textContent = "正在拉取 B 站弹幕并清洗...";
+      const r = await api("/api/bilibili/fetch", {
+        method: "POST",
+        body: JSON.stringify({ bvid, group, part }),
+      });
+      if (!r.ok) {
+        document.getElementById("clean-meta").textContent = `拉取失败：${r.data.error}（可改用下方 XML 导入）`;
+        return;
+      }
+      currentBvid = r.data.bvid;
+      cleanedCandidates = r.data.candidates.map((c) => ({ ...c, checked: true }));
+      const partsInfo = r.data.parts_fetched > 1 ? ` · 共 ${r.data.parts_fetched}P` : "";
+      document.getElementById("clean-meta").textContent =
+        `${r.data.title} (${r.data.owner})${partsInfo} · 原始 ${r.data.total_raw} 条，过滤噪音 ${r.data.filtered_out} 条，保留候选 ${cleanedCandidates.length} 条`;
+      renderCandidates();
+    }
+
+    function readXmlFile(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById("xml-input").value = String(reader.result || "");
+      };
+      reader.readAsText(file, "utf-8");
+    }
+
+    async function cleanXmlText() {
+      const xml = document.getElementById("xml-input").value;
+      const group = document.getElementById("xml-group").value;
+      const r = await api("/api/bilibili/clean-xml", {
+        method: "POST",
+        body: JSON.stringify({ xml, group }),
+      });
+      if (!r.ok) {
+        document.getElementById("clean-meta").textContent = `清洗失败：${r.data.error}`;
+        return;
+      }
+      currentBvid = "xml-import";
+      cleanedCandidates = r.data.candidates.map((c) => ({ ...c, checked: true }));
+      document.getElementById("clean-meta").textContent =
+        `XML 解析：原始 ${r.data.total_raw} 条，过滤噪音 ${r.data.filtered_out} 条，保留候选 ${cleanedCandidates.length} 条`;
+      renderCandidates();
+    }
+
+    function renderCandidates() {
+      const box = document.getElementById("candidate-list");
+      box.innerHTML = "";
+      if (cleanedCandidates.length === 0) {
+        box.innerHTML = '<div class="list-item muted">没有符合条件的候选弹幕</div>';
+        return;
+      }
+      cleanedCandidates.forEach((c, idx) => {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `
+          <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;">
+            <input type="checkbox" ${c.checked ? "checked" : ""} onchange="cleanedCandidates[${idx}].checked = this.checked" />
+            <span>${escapeHtml(c.text)}</span>
+          </label>
+          <span class="badge">${GROUP_NAMES[c.suggested_group] || c.suggested_group}</span>
+          <span class="badge">${SCENE_NAMES[c.suggested_scene] || c.suggested_scene}</span>
+          <span class="muted">×${c.count}</span>
+        `;
+        box.appendChild(div);
+      });
+    }
+
+    function selectAllCandidates(flag) {
+      cleanedCandidates.forEach((c) => (c.checked = flag));
+      renderCandidates();
+    }
+
+    async function commitCandidates() {
+      const picked = cleanedCandidates
+        .filter((c) => c.checked)
+        .map((c) => ({
+          text: c.text,
+          group: c.suggested_group,
+          scene: c.suggested_scene,
+          likes: c.count,
+          source_bvid: currentBvid,
+        }));
+      if (picked.length === 0) return;
+      const r = await api("/api/corpus/items", {
+        method: "POST",
+        body: JSON.stringify({ items: picked }),
+      });
+      document.getElementById("clean-meta").textContent =
+        `已入库 ${r.data.added} 条（跳过重复 ${r.data.skipped_duplicates} 条）`;
+      await loadCorpus();
+    }
+
+    function renderCorpusList() {
+      const fg = document.getElementById("filter-group").value;
+      const fs = document.getElementById("filter-scene").value;
+      const box = document.getElementById("corpus-list");
+      box.innerHTML = "";
+      const list = corpusState.items.filter(
+        (i) => (fg === "all" || i.group === fg) && (fs === "all" || i.scene === fs)
+      );
+      document.getElementById("corpus-stats-text").textContent = `显示 ${list.length} / 总计 ${corpusState.items.length} 条`;
+      for (const item of list) {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `
+          <span style="flex:1;${item.enabled ? "" : "opacity:0.45;text-decoration:line-through;"}">${escapeHtml(item.text)}</span>
+          <span class="badge">${GROUP_NAMES[item.group] || item.group}</span>
+          <span class="badge">${SCENE_NAMES[item.scene] || item.scene}</span>
+          <button onclick="toggleCorpusItem('${item.id}', ${!item.enabled})">${item.enabled ? "禁用" : "启用"}</button>
+          <button class="danger" onclick="deleteCorpusItem('${item.id}')">删</button>
+        `;
+        box.appendChild(div);
+      }
+    }
+
+    async function addSingleDanmaku() {
+      const input = document.getElementById("new-dm-text");
+      const text = input.value.trim();
+      if (!text) return;
+      const fg = document.getElementById("filter-group").value;
+      const fs = document.getElementById("filter-scene").value;
+      await api("/api/corpus/items", {
+        method: "POST",
+        body: JSON.stringify({
+          items: [{ text, group: fg === "all" ? "common" : fg, scene: fs === "all" ? "ambient" : fs }],
+        }),
+      });
+      input.value = "";
+      await loadCorpus();
+    }
+
+    async function toggleCorpusItem(id, enabled) {
+      await api(`/api/corpus/items/${id}`, { method: "PATCH", body: JSON.stringify({ enabled }) });
+      await loadCorpus();
+    }
+
+    async function deleteCorpusItem(id) {
+      await api(`/api/corpus/items/${id}`, { method: "DELETE" });
+      await loadCorpus();
+    }
+
+    async function checkRules() {
+      const yaml = document.getElementById("yaml-editor").value;
+      const r = await api("/api/rules/check", { method: "POST", body: JSON.stringify({ yaml }) });
+      document.getElementById("rules-output").textContent = JSON.stringify(r.data, null, 2);
+    }
+
+    async function reloadRules() {
+      const yaml = document.getElementById("yaml-editor").value;
+      const r = await api("/api/rules/reload", { method: "POST", body: JSON.stringify({ yaml }) });
+      document.getElementById("rules-output").textContent = JSON.stringify(r.data, null, 2);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    document.getElementById("paste-zone").addEventListener("paste", (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          const url = URL.createObjectURL(file);
+          document.getElementById("paste-preview").innerHTML = `<img src="${url}" alt="pasted screenshot" />`;
+          break;
+        }
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const map = {
+        "1": { scene: "combat", hp: 18 },
+        "2": { scene: "hazard", text: "4星遭遇战" },
+        "3": { scene: "economy", gold: 56 },
+        "4": { scene: "economy", gold: 3 },
+        "5": { scene: "equip", duplicate_equip: true },
+        "6": { scene: "ambient" },
+      };
+      if (map[e.key]) {
+        fireScenario(map[e.key]);
+      }
+    });
+
+    async function loadCorpus() {
+      const r = await api("/api/corpus");
+      corpusState = r.data;
+      document.getElementById("hdr-corpus").textContent = String(corpusState.items.length);
+      document.getElementById("persona-select").value = corpusState.persona || "all";
+      document.getElementById("density-select").value = corpusState.density || "normal";
+      document.getElementById("auto-ambient-select").value = String(corpusState.auto_ambient_sec || 0);
+      document.getElementById("chain-toggle").checked = Boolean(corpusState.chain_enabled);
+      renderGroupWeights();
+      renderGroupKeywordsEditor();
+      renderCorpusList();
+    }
+
+    function switchCatalogTab(tab) {
+      activeCatalogTab = tab;
+      ["strategies", "bonds", "environments"].forEach((t) => {
+        document.getElementById(`subtab-btn-${t}`).className = t === tab ? "primary" : "";
+      });
+      renderCatalogGrid();
+    }
+
+    function renderCatalogGrid() {
+      const grid = document.getElementById("catalog-grid");
+      grid.innerHTML = "";
+      const list = catalogState[activeCatalogTab] || [];
+      for (const item of list) {
+        const card = document.createElement("button");
+        card.style.textAlign = "left";
+        card.style.padding = "8px 10px";
+        card.style.background = "#1b2130";
+        card.style.border = "1px solid #2e374d";
+        card.onclick = () => fireScenario({ scene: "strategy", strategy_id: item.id, text: item.name });
+        const badgeText = item.tier || item.tag || "羁绊";
+        const subText = item.members ? `${item.members} · ${item.effect}` : item.effect;
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <strong style="color:#fde047;font-size:13px;">${escapeHtml(item.name)}</strong>
+            <span class="badge">${escapeHtml(badgeText)}</span>
+          </div>
+          <div class="muted" style="font-size:11px;line-height:1.35;">${escapeHtml(subText)}</div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    async function init() {
+      await loadCorpus();
+      const [rulesRes, sumRes, catRes] = await Promise.all([
+        api("/api/rules"),
+        api("/api/lite/summary"),
+        api("/api/lite/catalog"),
+      ]);
+      document.getElementById("yaml-editor").value = rulesRes.data.raw_yaml || "";
+      renderSummary(sumRes.data);
+      catalogState = catRes.data || { strategies: [], bonds: [], environments: [] };
+      renderCatalogGrid();
+    }
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "cw-danmaku",
+  "version": "0.1.0",
+  "description": "崩坏：星穹铁道「货币战争」AI 弹幕陪玩 —— 旁观式弹幕规则与调度引擎",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test tests_ts/*.test.ts",
+    "crawl": "node scripts/crawl_bilibili.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

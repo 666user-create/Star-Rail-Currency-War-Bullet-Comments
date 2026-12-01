@@ -1,0 +1,5 @@
+{
+  "name": "货币战争 AI 弹幕陪玩 (cw-danmaku)",
+  "description": "《崩坏：星穹铁道》「货币战争」旁观式 AI 弹幕陪玩工具的规则引擎、弹幕调度器与界面状态机控制台（只读、不注入、不操作）。",
+  "requestFramePermissions": []
+}
